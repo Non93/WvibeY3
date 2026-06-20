@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VBY Social - โซเชียลมีเดียครบวงจร</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/web3/1.10.0/web3.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap');
+        * { font-family: 'Prompt', sans-serif; }
+        
+        /* Animations */
+        .feed-card { 
+            transition: all 0.3s ease;
+            animation: fadeInUp 0.5s ease;
+        }
+        .feed-card:hover { 
+            transform: translateY(-5px); 
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); 
+        }
+        .modal { animation: modalPop 0.3s ease-out; }
+        @keyframes modalPop { 
+            from { opacity: 0; transform: scale(0.95); } 
+            to { opacity: 1; transform: scale(1); } 
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes heartBeat {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(1); }
+        }
+        .heart-beat { animation: heartBeat 0.3s ease; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #8b5cf6; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #7c3aed; }
+        
+        /* Notification */
+        .notification {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 9999;
+            animation: slideInRight 0.5s ease;
+        }
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        /* Loading Spinner */
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #8b5cf6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Comment Section */
+        .comment-item {
+            animation: fadeInUp 0.3s ease;
+        }
+        
+        /* Image Gallery */
+        .gallery-img {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .gallery-img:hover {
+            transform: scale(1.02);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+<!-- ==================== NOTIFICATION ==================== -->
+<div id="notification-container"></div>
+
+<!-- ==================== NAVBAR ==================== -->
+<nav class="bg-white border-b sticky top-0 z-50 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4">
+        <div class="flex items-center justify-between h-16">
+            <div class="flex items-center gap-2">
+                <h1 class="text-3xl font-bold text-purple-600">VBY</h1>
+                <span class="text-xs bg-purple-100 text-purple-600 px-2 py-1 rounded-full">v2.0</span>
+            </div>
+            
+            <div class="hidden md:flex gap-6">
+                <a href="#" onclick="showSection('feed')" class="hover:text-purple-600 transition-colors">
+                    <i class="fas fa-home"></i> ฟีด
+                </a>
+                <a href="#" onclick="showSection('shop')" class="hover:text-purple-600 transition-colors">
+                    <i class="fas fa-store"></i> ร้านค้า
+                </a>
+                <a href="#" onclick="showSection('wallet')" class="hover:text-purple-600 transition-colors">
+                    <i class="fas fa-wallet"></i> กระเป๋า
+                </a>
+                <a href="#" onclick="showSection('history')" class="hover:text-purple-600 transition-colors">
+                    <i class="fas fa-history"></i> ประวัติ
+                </a>
+                <a href="#" onclick="showSection('groups')" class="hover:text-purple-600 transition-colors">
+                    <i class="fas fa-users"></i> กลุ่ม
+                </a>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <div onclick="showPointsModal()" class="cursor-pointer bg-purple-100 px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-2 hover:bg-purple-200 transition-colors">
+                    <i class="fas fa-coins text-purple-600"></i> 
+                    <span id="nav-points">10</span>
+                </div>
+                
+                <button onclick="connectWallet()" class="bg-black text-white px-5 py-2 rounded-xl text-sm hover:bg-gray-800 transition-colors">
+                    <i class="fas fa-link"></i> กระเป๋า
+                </button>
+                
+                <div onclick="showProfile()" class="cursor-pointer relative">
+                    <img id="nav-avatar" src="https://via.placeholder.com/40" class="w-8 h-8 rounded-full border-2 border-purple-200 hover:border-purple-600 transition-colors">
+                    <span id="online-status" class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- ==================== MAIN CONTENT ==================== -->
+<div class="max-w-7xl mx-auto p-4">
+
+    <!-- ===== FEED SECTION ===== -->
+    <div id="section-feed" class="section">
+        <div class="flex flex-wrap gap-4 mb-6">
+            <button onclick="showCreatePostModal()" class="bg-purple-600 text-white px-6 py-3 rounded-2xl hover:bg-purple-700 transition-colors">
+                <i class="fas fa-plus"></i> สร้างโพสต์
+            </button>
+            <button onclick="showSearchModal()" class="bg-gray-200 text-gray-700 px-6 py-3 rounded-2xl hover:bg-gray-300 transition-colors">
+                <i class="fas fa-search"></i> ค้นหา
+            </button>
+            <select id="feed-filter" onchange="filterFeed()" class="px-4 py-3 rounded-2xl border bg-white">
+                <option value="all">ทั้งหมด</option>
+                <option value="most-liked">ยอดนิยม</option>
+                <option value="most-donated">โดเนทสูงสุด</option>
+                <option value="latest">ล่าสุด</option>
+            </select>
+        </div>
+        <div id="feed-container" class="space-y-6"></div>
+        <div id="load-more-container" class="text-center mt-6">
+            <button onclick="loadMorePosts()" class="bg-white px-8 py-3 rounded-2xl border hover:shadow-lg transition-all">
+                โหลดเพิ่ม <i class="fas fa-chevron-down"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- ===== SHOP SECTION ===== -->
+    <div id="section-shop" class="section hidden">
+        <h2 class="text-2xl font-bold mb-6"><i class="fas fa-store text-purple-600"></i> ร้านค้า</h2>
+        <div id="shop-container" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+    </div>
+
+    <!-- ===== WALLET SECTION ===== -->
+    <div id="section-wallet" class="section hidden">
+        <h2 class="text-2xl font-bold mb-6"><i class="fas fa-wallet text-purple-600"></i> กระเป๋าเงิน</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="bg-gradient-to-br from-purple-600 to-purple-800 text-white p-8 rounded-3xl shadow-lg">
+                <p><i class="fas fa-coins"></i> แต้ม</p>
+                <p id="wallet-points" class="text-6xl font-bold mt-2">10</p>
+                <p class="text-sm opacity-75 mt-2">แต้มสะสมทั้งหมด</p>
+            </div>
+            <div class="bg-gradient-to-br from-blue-600 to-blue-800 text-white p-8 rounded-3xl shadow-lg">
+                <p><i class="fas fa-gem"></i> $VBY</p>
+                <p id="wallet-vby" class="text-6xl font-bold mt-2">0</p>
+                <p class="text-sm opacity-75 mt-2">โทเค็น VBY</p>
+            </div>
+            <div class="bg-white border p-8 rounded-3xl shadow-lg">
+                <p><i class="fas fa-chart-line"></i> สถิติ</p>
+                <p class="text-2xl font-bold mt-2 text-purple-600" id="wallet-total-posts">0</p>
+                <p class="text-sm text-gray-500">โพสต์ทั้งหมด</p>
+                <p class="text-2xl font-bold mt-2 text-blue-600" id="wallet-total-donations">0</p>
+                <p class="text-sm text-gray-500">โดเนทที่ได้รับ</p>
+            </div>
+        </div>
+        <button onclick="showSwapModal()" class="mt-6 w-full py-4 bg-black text-white rounded-3xl hover:bg-gray-800 transition-colors">
+            <i class="fas fa-exchange-alt"></i> แลกแต้ม ↔ $VBY
+        </button>
+    </div>
+
+    <!-- ===== HISTORY SECTION ===== -->
+    <div id="section-history" class="section hidden">
+        <h2 class="text-2xl font-bold mb-6"><i class="fas fa-history text-purple-600"></i> ประวัติธุรกรรม</h2>
+        <div id="history-list" class="space-y-3"></div>
+    </div>
+
+    <!-- ===== GROUPS SECTION ===== -->
+    <div id="section-groups" class="section hidden">
+        <h2 class="text-2xl font-bold mb-6"><i class="fas fa-users text-purple-600"></i> กลุ่ม</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="groups-container">
+            <!-- Groups will be rendered here -->
+        </div>
+        <button onclick="showCreateGroupModal()" class="mt-6 w-full py-4 bg-purple-600 text-white rounded-3xl hover:bg-purple-700 transition-colors">
+            <i class="fas fa-plus"></i> สร้างกลุ่มใหม่
+        </button>
+    </div>
+
+    <!-- ===== PROFILE SECTION ===== -->
+    <div id="section-profile" class="section hidden">
+        <div class="bg-white rounded-3xl p-6 shadow-lg">
+            <div class="flex items-center gap-6">
+                <img id="profile-avatar" src="https://via.placeholder.com/150" class="w-24 h-24 rounded-full border-4 border-purple-200">
+                <div>
+                    <h2 class="text-2xl font-bold" id="profile-username">-</h2>
+                    <p class="text-gray-500" id="profile-email">-</p>
+                    <div class="flex gap-4 mt-2">
+                        <span class="text-sm bg-purple-100 px-3 py-1 rounded-full">
+                            <i class="fas fa-coins text-purple-600"></i> <span id="profile-points">0</span> แต้ม
+                        </span>
+                        <span class="text-sm bg-blue-100 px-3 py-1 rounded-full">
+                            <i class="fas fa-gem text-blue-600"></i> <span id="profile-vby">0</span> $VBY
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-6 grid grid-cols-3 gap-4 text-center">
+                <div class="border rounded-2xl p-4">
+                    <p class="text-2xl font-bold text-purple-600" id="profile-post-count">0</p>
+                    <p class="text-sm text-gray-500">โพสต์</p>
+                </div>
+                <div class="border rounded-2xl p-4">
+                    <p class="text-2xl font-bold text-red-500" id="profile-like-count">0</p>
+                    <p class="text-sm text-gray-500">ไลค์ที่ได้รับ</p>
+                </div>
+                <div class="border rounded-2xl p-4">
+                    <p class="text-2xl font-bold text-green-500" id="profile-donation-count">0</p>
+                    <p class="text-sm text-gray-500">โดเนทที่ได้รับ</p>
+                </div>
+            </div>
+            <div class="mt-6 flex gap-4">
+                <button onclick="editProfile()" class="flex-1 py-3 bg-purple-600 text-white rounded-2xl hover:bg-purple-700 transition-colors">
+                    <i class="fas fa-edit"></i> แก้ไขโปรไฟล์
+                </button>
+                <button onclick="logout()" class="flex-1 py-3 border border-red-500 text-red-500 rounded-2xl hover:bg-red-50 transition-colors">
+                    <i class="fas fa-sign-out-alt"></i> ออกจากระบบ
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODALS ==================== -->
+
+<!-- Create Post Modal -->
+<div id="create-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div class="bg-white rounded-3xl w-full max-w-lg modal">
+        <div class="p-6 border-b flex justify-between items-center">
+            <h3 class="text-xl font-semibold"><i class="fas fa-plus-circle text-purple-600"></i> สร้างโพสต์</h3>
+            <button onclick="closeModal('create-modal')" class="text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="p-6">
+            <textarea id="post-content" class="w-full h-32 border rounded-2xl p-4 focus:outline-none focus:ring-2 focus:ring-purple-400" placeholder="คุณกำลังคิดอะไร..."></textarea>
+            <div class="mt-4 flex gap-4">
+                <input type="file" id="post-file" accept="image/*,video/*" class="hidden">
+                <button onclick="document.getElementById('post-file').click()" class="px-4 py-2 border rounded-xl hover:bg-gray-50">
+                    <i class="fas fa-image text-purple-600"></i> เพิ่มรูป/วีดิโอ
+                </button>
+                <span id="file-name" class="text-sm text-gray-500 self-center"></span>
+            </div>
+            <div class="mt-4">
+                <input type="text" id="post-hashtag" class="w-full p-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400" placeholder="#แท็ก (คั่นด้วยเว้นวรรค)">
+            </div>
+            <button onclick="submitPost()" class="mt-6 w-full bg-purple-600 text-white py-4 rounded-2xl hover:bg-purple-700 transition-colors">
+                <i class="fas fa-paper-plane"></i> โพสต์เลย
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Comment Modal -->
+<div id="comment-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div class="bg-white rounded-3xl w-full max-w-lg modal max-h-[80vh]">
+        <div class="p-6 border-b flex justify-between items-center">
+            <h3 class="text-xl font-semibold"><i class="fas fa-comment text-purple-600"></i> คอมเมนต์</h3>
+            <button onclick="closeModal('comment-modal')" class="text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="p-6 overflow-y-auto" id="comment-list" style="max-height: 400px;">
+            <!-- Comments will be rendered here -->
+        </div>
+        <div class="p-4 border-t">
+            <div class="flex gap-2">
+                <input type="text" id="comment-input" class="flex-1 p-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400" placeholder="เขียนคอมเมนต์...">
+                <button onclick="submitComment()" class="px-6 py-3 bg-purple-600 text-white rounded-xl hover:bg-purple-700 transition-colors">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Donate Modal -->
+<div id="donate-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div class="bg-white rounded-3xl p-8 w-full max-w-md modal">
+        <h3 class="text-xl font-bold mb-4"><i class="fas fa-heart text-red-500"></i> โดเนทให้โพสต์นี้</h3>
+        <p class="text-sm text-gray-500 mb-4">จำนวนแต้มที่ต้องการโดเนท</p>
+        <div class="flex gap-2 mb-4">
+            <button onclick="setDonateAmount(10)" class="px-4 py-2 border rounded-xl hover:bg-purple-50">10</button>
+            <button onclick="setDonateAmount(50)" class="px-4 py-2 border rounded-xl hover:bg-purple-50">50</button>
+            <button onclick="setDonateAmount(100)" class="px-4 py-2 border rounded-xl hover:bg-purple-50">100</button>
+            <button onclick="setDonateAmount(500)" class="px-4 py-2 border rounded-xl hover:bg-purple-50">500</button>
+        </div>
+        <input id="donate-amount" type="number" class="w-full p-4 border rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-400" placeholder="จำนวนแต้ม" min="1">
+        <div class="flex gap-4 mt-6">
+            <button onclick="confirmDonate()" class="flex-1 py-4 bg-purple-600 text-white rounded-2xl hover:bg-purple-700 transition-colors">
+                <i class="fas fa-check"></i> ยืนยันโดเนท
+            </button>
+            <button onclick="closeModal('donate-modal')" class="flex-1 py-4 border rounded-2xl hover:bg-gray-50 transition-colors">
+                ยกเลิก
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Swap Modal -->
+<div id="swap-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div class="bg-white rounded-3xl p-8 w-full max-w-md modal">
+        <h3 class="text-xl font-bold mb-4"><i class="fas fa-exchange-alt text-purple-600"></i> แลก แต้ม ↔ $VBY</h3>
+        <div class="bg-gray-50 p-4 rounded-2xl mb-4">
+            <p class="text-sm text-gray-500">อัตราแลกเปลี่ยน</p>
+            <p class="font-semibold">1 $VBY = 8 แต้ม</p>
+            <p class="font-semibold">10 แต้ม = 1 $VBY</p>
+        </div>
+        <input id="swap-amt" type="number" class="w-full p-4 border rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-400" placeholder="จำนวน">
+        <div class="flex gap-4 mt-6">
+            <button onclick="swapToVBY()" class="flex-1 py-4 border rounded-2xl hover:bg-purple-50 transition-colors">
+                <i class="fas fa-arrow-right text-purple-600"></i> แต้ม → $VBY
+            </button>
+            <button onclick="swapToPoints()" class="flex-1 py-4 border rounded-2xl hover:bg-blue-50 transition-colors">
+                <i class="fas fa-arrow-left text-blue-600"></i> $VBY → แต้ม
+            </button>
+        </div>
+        <button onclick="closeModal('swap-modal')" class="mt-4 w-full text-gray-500 hover:text-gray-700 transition-colors">
+            <i class="fas fa-times"></i> ปิด
+        </button>
+    </div>
+</div>
+
+<!-- Search Modal -->
+<div id="search-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div class="bg-white rounded-3xl p-8 w-full max-w-md modal">
+        <h3 class="text-xl font-bold mb-4"><i class="fas fa-search text-purple-600"></i> ค้นหา</h3>
+        <input type="text" id="search-input" class="w-full p-4 border rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-400" placeholder="ค้นหาโพสต์...">
+        <div class="flex gap-4 mt-4">
+            <button onclick="searchPosts()" class="flex-1 py-4 bg-purple-600 text-white rounded-2xl hover:bg-purple-700 transition-colors">
+                <i class="fas fa-search"></i> ค้นหา
+            </button>
+            <button onclick="closeModal('search-modal')" class="flex-1 py-4 border rounded-2xl hover:bg-gray-50 transition-colors">
+                ยกเลิก
+            </button>
+        </div>
+        <div id="search-results" class="mt-4 space-y-3"></div>
+    </div>
+</div>
+
+<!-- Edit Profile Modal -->
+<div id="edit-profile-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div class="bg-white rounded-3xl p-8 w-full max-w-md modal">
+        <h3 class="text-xl font-bold mb-4"><i class="fas fa-user-edit text-purple-600"></i> แก้ไขโปรไฟล์</h3>
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium mb-1">ชื่อผู้ใช้</label>
+                <input type="text" id="edit-username" class="w-full p-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400">
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1">อีเมล</label>
+                <input type="email" id="edit-email" class="w-full p-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400">
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1">รูปโปรไฟล์ (URL)</label>
+                <input type="text" id="edit-avatar" class="w-full p-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400" placeholder="https://example.com/avatar.jpg">
+            </div>
+        </div>
+        <div class="flex gap-4 mt-6">
+            <button onclick="saveProfile()" class="flex-1 py-4 bg-purple-600 text-white rounded-2xl hover:bg-purple-700 transition-colors">
+                <i class="fas fa-save"></i> บันทึก
+            </button>
+            <button onclick="closeModal('edit-profile-modal')" class="flex-1 py-4 border rounded-2xl hover:bg-gray-50 transition-colors">
+                ยกเลิก
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Create Group Modal -->
+<div id="create-group-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div class="bg-white rounded-3xl p-8 w-full max-w-md modal">
+        <h3 class="text-xl font-bold mb-4"><i class="fas fa-users text-purple-600"></i> สร้างกลุ่มใหม่</h3>
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium mb-1">ชื่อกลุ่ม</label>
+                <input type="text" id="group-name" class="w-full p-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400">
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1">คำอธิบาย</label>
+                <textarea id="group-desc" class="w-full p-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400" rows="3"></textarea>
+            </div>
+        </div>
+        <div class="flex gap-4 mt-6">
+            <button onclick="createGroup()" class="flex-1 py-4 bg-purple-600 text-white rounded-2xl hover:bg-purple-700 transition-colors">
+                <i class="fas fa-check"></i> สร้างกลุ่ม
+            </button>
+            <button onclick="closeModal('create-group-modal')" class="flex-1 py-4 border rounded-2xl hover:bg-gray-50 transition-colors">
+                ยกเลิก
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== JAVASCRIPT ==================== -->
+<script>
+// ==================== DATA LAYER ====================
+let currentUser = null;
+let posts = [];
+let transactions = [];
+let comments = [];
+let groups = [];
+let currentCommentPostId = null;
+let currentDonatePostId = null;
+let loadedPosts = 0;
+const POSTS_PER_PAGE = 5;
+
+// ==================== INIT ====================
+function loadData() {
+    try {
+        const user = localStorage.getItem('vby_user');
+        currentUser = user ? JSON.parse(user) : null;
+        
+        posts = JSON.parse(localStorage.getItem('vby_posts') || '[]');
+        transactions = JSON.parse(localStorage.getItem('vby_transactions') || '[]');
+        comments = JSON.parse(localStorage.getItem('vby_comments') || '[]');
+        groups = JSON.parse(localStorage.getItem('vby_groups') || '[]');
+        
+        if (!currentUser) {
+            currentUser = {
+                id: Date.now(),
+                username: "ผู้ใช้_" + Date.now().toString().slice(-4),
+                email: "user@vby.com",
+                points: 10,
+                vby: 0,
+                avatar: "https://via.placeholder.com/150",
+                joined: new Date().toISOString()
+            };
+            saveUser();
+            showNotification("🎉 ยินดีต้อนรับ! ได้รับ 10 แต้มฟรี", "success");
+        }
+    } catch (e) {
+        console.error("Load data error:", e);
+        // Reset if corrupted
+        localStorage.clear();
+        location.reload();
+    }
+}
+
+function saveUser() {
+    localStorage.setItem('vby_user', JSON.stringify(currentUser));
+}
+
+function savePosts() {
+    localStorage.setItem('vby_posts', JSON.stringify(posts));
+}
+
+function saveTransactions() {
+    localStorage.setItem('vby_transactions', JSON.stringify(transactions));
+}
+
+function saveComments() {
+    localStorage.setItem('vby_comments', JSON.stringify(comments));
+}
+
+function saveGroups() {
+    localStorage.setItem('vby_groups', JSON.stringify(groups));
+}
+
+// ==================== NOTIFICATION SYSTEM ====================
+function showNotification(message, type = 'info') {
+    const container = document.getElementById('notification-container');
+    const colors = {
+        success: 'bg-green-500',
+        error: 'bg-red-500',
+        warning: 'bg-yellow-500',
+        info: 'bg-blue-500'
+    };
+    
+    const div = document.createElement('div');
+    div.className = `notification ${colors[type] || 'bg-gray-800'} text-white px-6 py-4 rounded-2xl shadow-lg max-w-sm`;
+    div.innerHTML = `
+        <div class="flex items-center gap-3">
+            <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+            <span>${message}</span>
+        </div>
+    `;
+    container.appendChild(div);
+    
+    setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transform = 'translateX(100%)';
+        div.style.transition = 'all 0.5s ease';
+        setTimeout(() => div.remove(), 500);
+    }, 3000);
+}
+
+// ==================== NAVIGATION ====================
+function showSection(section) {
+    document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+    const target = document.getElementById(`section-${section}`);
+    if (target) {
+        target.classList.remove('hidden');
+        if (section === 'profile') updateProfile();
+        if (section === 'groups') renderGroups();
+    }
+}
+
+function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+    // Clear form data
+    if (id === 'create-modal') {
+        document.getElementById('post-content').value = '';
+        document.getElementById('post-file').value = '';
+        document.getElementById('post-hashtag').value = '';
+        document.getElementById('file-name').textContent = '';
+    }
+    if (id === 'comment-modal') {
+        document.getElementById('comment-input').value = '';
+    }
+    if (id === 'donate-modal') {
+        document.getElementById('donate-amount').value = '';
+    }
+}
+
+// ==================== UI UPDATE ====================
+function updateUI() {
+    if (!currentUser) return;
+    
+    document.getElementById('nav-points').textContent = currentUser.points;
+    document.getElementById('wallet-points').textContent = currentUser.points;
+    document.getElementById('wallet-vby').textContent = currentUser.vby.toFixed(2);
+    document.getElementById('nav-avatar').src = currentUser.avatar || 'https://via.placeholder.com/40';
+    
+    // Stats
+    const userPosts = posts.filter(p => p.userId === currentUser.id);
+    const totalLikes = userPosts.reduce((sum, p) => sum + (p.likes || 0), 0);
+    const totalDonations = userPosts.reduce((sum, p) => sum + (p.donations || 0), 0);
+    
+    document.getElementById('wallet-total-posts').textContent = userPosts.length;
+    document.getElementById('wallet-total-donations').textContent = totalDonations;
+}
+
+function updateProfile() {
+    if (!currentUser) return;
+    document.getElementById('profile-avatar').src = currentUser.avatar || 'https://via.placeholder.com/150';
+    document.getElementById('profile-username').textContent = currentUser.username;
+    document.getElementById('profile-email').textContent = currentUser.email || '-';
+    document.getElementById('profile-points').textContent = currentUser.points;
+    document.getElementById('profile-vby').textContent = currentUser.vby.toFixed(2);
+    
+    const userPosts = posts.filter(p => p.userId === currentUser.id);
+    const totalLikes = userPosts.reduce((sum, p) => sum + (p.likes || 0), 0);
+    const totalDonations = userPosts.reduce((sum, p) => sum + (p.donations || 0), 0);
+    
+    document.getElementById('profile-post-count').textContent = userPosts.length;
+    document.getElementById('profile-like-count').textContent = totalLikes;
+    document.getElementById('profile-donation-count').textContent = totalDonations;
+}
+
+// ==================== POST CRUD ====================
+function showCreatePostModal() {
+    if (!currentUser) {
+        showNotification("กรุณาเข้าสู่ระบบ", "error");
+        return;
+    }
+    document.getElementById('create-modal').classList.remove('hidden');
+}
+
+function submitPost() {
+    const content = document.getElementById('post-content').value.trim();
+    if (!content) {
+        showNotification("กรุณาใส่ข้อความโพสต์", "error");
+        return;
+    }
+    
+    const file = document.getElementById('post-file').files[0];
+    const hashtags = document.getElementById('post-hashtag').value
+        .split(' ')
+        .filter(tag => tag.startsWith('#'));
+    
+    const newPost = {
+        id: Date.now(),
+        userId: currentUser.id,
+        user: currentUser.username,
+        avatar: currentUser.avatar,
+        content: content,
+        media: file ? URL.createObjectURL(file) : null,
+        mediaType: file ? file.type : null,
+        hashtags: hashtags,
+        likes: 0,
+        dislikes: 0,
+        pointsReceived: 0,
+        donations: 0,
+        shares: 0,
+        comments: 0,
+        timestamp: new Date().toISOString()
+    };
+
+    posts.unshift(newPost);
+    savePosts();
+    renderFeed();
+    closeModal('create-modal');
+    showNotification("✅ โพสต์ของคุณถูกเผยแพร่แล้ว!", "success");
+}
+
+function deletePost(id) {
+    if (!confirm("ยืนยันลบโพสต์นี้?")) return;
+    posts = posts.filter(p => p.id !== id);
+    savePosts();
+    renderFeed();
+    showNotification("🗑️ ลบโพสต์เรียบร้อย", "info");
+}
+
+function editPost(id) {
+    const post = posts.find(p => p.id === id);
+    if (!post) return;
+    const newContent = prompt("แก้ไขข้อความ:", post.content);
+    if (newContent !== null && newContent.trim()) {
+        post.content = newContent.trim();
+        savePosts();
+        renderFeed();
+        showNotification("✏️ แก้ไขโพสต์เรียบร้อย", "success");
+    }
+}
+
+// ==================== FEED RENDERING ====================
+function renderFeed(filter = 'all') {
+    const container = document.getElementById('feed-container');
+    if (!container) return;
+    
+    let filteredPosts = [...posts];
+    
+    switch(filter) {
+        case 'most-liked':
+            filteredPosts.sort((a
